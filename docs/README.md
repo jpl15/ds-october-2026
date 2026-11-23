@@ -120,7 +120,7 @@ Interactive reference pages (HTML) and notebooks for the **Data Science & Agenti
 |---|---|---|
 | 6 · Fine-tuning & guardrails | ⬜ | LoRA / QLoRA, instruction tuning, RLHF / DPO, LLM evaluation, guardrails |
 | 7 · Single-agent systems | ⬜ | Agent loop, tool calling, memory, planning, LangGraph, MCP |
-| 8 · Multi-agent & capstone | ⬜ | Orchestration patterns, observability, deployment, capstone |
+| 8 · Multi-agent & capstone | ⬜ | Orchestration patterns, observability, deployment, capstone · project brief: [week8/AGENT_PROJECTS.md](../week8/AGENT_PROJECTS.md) |
 
 ---
 
