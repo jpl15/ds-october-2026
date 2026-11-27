@@ -114,13 +114,27 @@ Interactive reference pages (HTML) and notebooks for the **Data Science & Agenti
 | ◐ | Hybrid retrieval (BM25 + embeddings) and re-ranking | [RAG with FAISS and Chroma](week5/rag-faiss-chroma.html) (introduced; not in the notebook yet) |
 | ⬜ | HyDE, query rewriting and RAG evaluation with RAGAS | not documented yet |
 
+## Week 7 · Single-Agent Systems
+*Mon 16 – Fri 20 Nov*
+
+| | Topic | Where |
+|---|---|---|
+| ✅ | Workflows vs agents; workflow patterns (chaining, routing, parallelisation, evaluator–optimiser) | [Single-agent systems](week7/single-agent-systems.html) |
+| ✅ | The agent loop (reason–act–observe) and tool calling | [Single-agent systems](week7/single-agent-systems.html) |
+| ✅ | Tool design and MCP (tools, resources, prompts; stdio vs HTTP) | [Single-agent systems](week7/single-agent-systems.html) |
+| ✅ | Short-term memory and LangGraph state, checkpoints and human-in-the-loop | [Single-agent systems](week7/single-agent-systems.html) |
+| ✅ | Agent guardrails, incl. prompt injection through tool results | [Single-agent systems](week7/single-agent-systems.html) |
+| ◐ | Planning | [Single-agent systems](week7/single-agent-systems.html) (brief) |
+| ✅ | Evaluating agents: test sets, trajectory and tool-call accuracy, LLM judges, pass@k | [Evaluating single agents](week7/agent-evaluation.html) |
+| ✅ | Tracing and observability: Langfuse, OpenTelemetry, cost, latency, PII masking | [Tracing and observability](week7/agent-tracing.html) |
+| ✅ | Production engineering: tests with a fake LLM, pre-commit, GitHub Actions, AWS / Azure deploy | [Engineering for production](week7/agent-engineering.html) |
+
 ## Coming up (not documented yet)
 
 | Week | | Topic |
 |---|---|---|
 | 6 · Fine-tuning & guardrails | ⬜ | LoRA / QLoRA, instruction tuning, RLHF / DPO, LLM evaluation, guardrails |
-| 7 · Single-agent systems | ⬜ | Agent loop, tool calling, memory, planning, LangGraph, MCP |
-| 8 · Multi-agent & capstone | ⬜ | Orchestration patterns, observability, deployment, capstone |
+| 8 · Multi-agent & capstone | ⬜ | Orchestration patterns, observability, deployment, capstone · project brief: [week8/AGENT_PROJECTS.md](../week8/AGENT_PROJECTS.md) |
 
 ---
 

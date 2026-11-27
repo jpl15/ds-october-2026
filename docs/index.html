@@ -134,6 +134,11 @@
     ragnb5: { kind: "Notebook", title: "RAG step by step: FAISS and Chroma", desc: "Restaurant handbook: chunk, embed, search with FAISS and Chroma, answer with Azure OpenAI, evaluate retrieval", href: "https://github.com/samuelts96/ds-october-2026/blob/main/week5/01_rag_faiss_chroma.ipynb" },
     setup5: { kind: "Brief", title: "Week 5 setup", desc: "Packages and the Azure OpenAI .env settings", href: "https://github.com/samuelts96/ds-october-2026/blob/main/week5/README.md" },
     projects5: { kind: "Brief", title: "RAG projects on AWS", desc: "One RAG app per person: S3, OpenSearch, FastAPI, Docker, ECR, ECS, Secrets Manager; presented Tue 17 Nov", href: "https://github.com/samuelts96/ds-october-2026/blob/main/week5/RAG_PROJECTS.md" },
+    agents7: { kind: "Page", title: "Single-agent systems", desc: "Workflows vs agents, the tool-calling loop, tool design, MCP, memory, LangGraph, guardrails", href: "week7/single-agent-systems.html" },
+    eval7: { kind: "Page", title: "Evaluating single agents", desc: "Test sets, trajectory and tool-call scoring, LLM judges, pass@k, regression gates in CI, online evaluation", href: "week7/agent-evaluation.html" },
+    trace7: { kind: "Page", title: "Tracing and observability", desc: "Traces and spans, Langfuse, OpenTelemetry, PII masking, cost and latency, debugging a failed run", href: "week7/agent-tracing.html" },
+    eng7: { kind: "Page", title: "Engineering an agent for production", desc: "Repo layout, secrets, tests with a fake LLM, pre-commit, GitHub Actions, deploying to AWS or Azure", href: "week7/agent-engineering.html" },
+    projects8: { kind: "Brief", title: "Agent projects", desc: "One single-agent app per person: MCP, ML + RAG tools, guardrails, cloud DB, memory, CI/CD; due Thu 26 Nov", href: "https://github.com/samuelts96/ds-october-2026/blob/main/week8/AGENT_PROJECTS.md" },
     brief2: { kind: "Brief", title: "Week 2 sprint brief", desc: "Write your own tickets, train 3+ DL models, track them in MLflow, present", href: BRIEF2 },
   };
 
@@ -222,10 +227,18 @@
     { n: 6, title: "Fine-Tuning, Alignment, Evaluation & Guardrails", dates: "Mon 9 – Fri 13 Nov", docs: [], topics: [
       ["LoRA / QLoRA, instruction tuning, RLHF / DPO, LLM evaluation, guardrails", "t", []],
     ]},
-    { n: 7, title: "Single-Agent Systems", dates: "Mon 16 – Fri 20 Nov", docs: [], topics: [
-      ["Agent loop, tool calling, memory, planning, LangGraph, MCP", "t", []],
+    { n: 7, title: "Single-Agent Systems", dates: "Mon 16 – Fri 20 Nov", docs: ["agents7", "eval7", "trace7", "eng7"], topics: [
+      ["Workflows vs agents; workflow patterns (chaining, routing, parallelisation, evaluator–optimiser)", "c", ["agents7"]],
+      ["The agent loop (reason–act–observe) and tool calling", "c", ["agents7"]],
+      ["Tool design and MCP (tools, resources, prompts; stdio vs HTTP)", "c", ["agents7"]],
+      ["Short-term memory and LangGraph state, checkpoints and human-in-the-loop", "c", ["agents7"]],
+      ["Agent guardrails, incl. prompt injection through tool results", "c", ["agents7"]],
+      ["Planning", "p", ["agents7"]],
+      ["Evaluating agents: test sets, trajectory and tool-call accuracy, LLM judges, pass@k", "c", ["eval7"]],
+      ["Tracing and observability: Langfuse, OpenTelemetry, cost, latency, PII masking", "c", ["trace7"]],
+      ["Production engineering: tests with a fake LLM, pre-commit, GitHub Actions, AWS / Azure deploy", "c", ["eng7"]],
     ]},
-    { n: 8, title: "Multi-Agent Systems & Capstone", dates: "Mon 23 – Fri 27 Nov", docs: [], topics: [
+    { n: 8, title: "Multi-Agent Systems & Capstone", dates: "Mon 23 – Fri 27 Nov", docs: ["projects8"], topics: [
       ["Orchestration patterns, observability, deployment, capstone", "t", []],
     ]},
   ];

@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tracing Agents</title>
+<meta name="description" content="Week 7 reference: tracing and observability for single-agent systems. Traces, spans, generations and sessions; what to capture and what to mask; Langfuse (observe, sessions, OpenAI and LangGraph integrations, scores, prompts, datasets); OpenTelemetry and GenAI conventions; trace ids and structured logs; AWS and Azure monitoring; cost, dashboards, alerts; debugging a failed run; online evaluation.">
+<style>
+  :root {
+    --bg: #f7f6f2; --surface: #ffffff; --surface-2: #f0eee8; --text: #1d1d1b; --muted: #5f5d57;
+    --border: #dcd9d0; --accent: #2f5bd3; --accent-soft: #e3eafc;
+    --pos: #c2410c; --pos-soft: #fde8dc; --neg: #2f5bd3; --neg-soft: #e3eafc;
+    --good: #1f7a4d; --good-soft: #ddf2e6; --bad: #b3261e; --bad-soft: #fbe3e1; --warn: #8a5a00; --warn-soft: #fbf0d9;
+    --code-bg: #f3f1ec; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05); --radius: 14px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141413; --surface: #1e1e1c; --surface-2: #272724; --text: #ecebe6; --muted: #a8a69e;
+      --border: #3a3935; --accent: #8aa8ff; --accent-soft: #1f2a47;
+      --pos: #ff9a62; --pos-soft: #3d2618; --neg: #8aa8ff; --neg-soft: #1f2a47;
+      --good: #6fd3a0; --good-soft: #173326; --bad: #ff8a80; --bad-soft: #3d1f1d; --warn: #f0c56b; --warn-soft: #3a2f17;
+      --code-bg: #232321; --shadow: 0 1px 2px rgba(0,0,0,.4); color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141413; --surface: #1e1e1c; --surface-2: #272724; --text: #ecebe6; --muted: #a8a69e;
+    --border: #3a3935; --accent: #8aa8ff; --accent-soft: #1f2a47;
+    --pos: #ff9a62; --pos-soft: #3d2618; --neg: #8aa8ff; --neg-soft: #1f2a47;
+    --good: #6fd3a0; --good-soft: #173326; --bad: #ff8a80; --bad-soft: #3d1f1d; --warn: #f0c56b; --warn-soft: #3a2f17;
+    --code-bg: #232321; --shadow: 0 1px 2px rgba(0,0,0,.4); color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .layout { display: grid; grid-template-columns: 1fr; max-width: 1240px; margin: 0 auto; }
+  @media (min-width: 1000px) { .layout { grid-template-columns: 250px minmax(0, 1fr); gap: 32px; padding: 0 24px; } }
+  aside.toc { display: none; }
+  @media (min-width: 1000px) {
+    aside.toc { display: block; position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 0 28px; }
+  }
+  aside.toc .toc-title { font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px 10px; }
+  aside.toc a { display: block; color: var(--muted); text-decoration: none; font-size: .9rem; padding: 4px 10px; border-left: 2px solid transparent; border-radius: 0 6px 6px 0; }
+  aside.toc a:hover { color: var(--text); background: var(--surface-2); }
+  aside.toc a.active { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+  aside.toc a.sub { padding-left: 22px; font-size: .84rem; }
+  details.mobile-toc { margin: 16px 0 0; }
+  @media (min-width: 1000px) { details.mobile-toc { display: none; } }
+  details.mobile-toc summary { cursor: pointer; font-weight: 600; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+  details.mobile-toc nav { display: grid; gap: 2px; padding: 8px 4px; }
+  details.mobile-toc a { color: var(--text); text-decoration: none; padding: 4px 10px; font-size: .92rem; }
+  main { min-width: 0; padding: 28px 16px 96px; max-width: 880px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.7rem); line-height: 1.12; margin: 4px 0 12px; letter-spacing: -0.02em; }
+  h2 { font-size: 1.6rem; margin: 0 0 8px; letter-spacing: -0.01em; line-height: 1.25; }
+  h3 { font-size: 1.15rem; margin: 26px 0 8px; }
+  h4 { font-size: 1rem; margin: 18px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  a { color: var(--accent); }
+  .eyebrow { color: var(--muted); font-size: .82rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
+  .lede { color: var(--muted); font-size: 1.12rem; max-width: 64ch; }
+  section { margin-top: 56px; }
+  .num { color: var(--accent); margin-right: 6px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin: 16px 0; }
+  .callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 16px 0; }
+  .callout.good { border-color: var(--good); background: var(--good-soft); }
+  .callout.bad { border-color: var(--bad); background: var(--bad-soft); }
+  .callout.warn { border-color: var(--warn); background: var(--warn-soft); }
+  .callout > :last-child { margin-bottom: 0; }
+  .intuition { font-size: 1.05rem; border-left: 4px solid var(--good); background: var(--good-soft); padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 12px 0 16px; }
+  .intuition strong:first-child { color: var(--good); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; background: var(--code-bg); padding: 1px 5px; border-radius: 5px; }
+  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: .85rem; line-height: 1.55; margin: 12px 0 16px; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .table-scroll { overflow-x: auto; margin: 12px 0 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--surface-2); }
+  td code { white-space: nowrap; }
+  .grid-2 { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  @media (min-width: 720px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+  .grid-2 .card { margin: 0; }
+  .pill { display: inline-block; font-size: .74rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+  .pill.up { background: var(--bad-soft); color: var(--bad); }
+  .pill.down { background: var(--good-soft); color: var(--good); }
+  .pill.neutral { background: var(--surface-2); color: var(--muted); }
+  .proscons { display: grid; gap: 12px; grid-template-columns: 1fr; margin: 12px 0; }
+  @media (min-width: 640px) { .proscons { grid-template-columns: 1fr 1fr; } }
+  .proscons > div { border-radius: 10px; padding: 12px 14px; }
+  .proscons .pros { background: var(--good-soft); }
+  .proscons .cons { background: var(--bad-soft); }
+  .proscons h4 { margin: 0 0 6px; font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; }
+  .proscons .pros h4 { color: var(--good); } .proscons .cons h4 { color: var(--bad); }
+  .proscons ul { margin: 0; }
+  .theme-toggle { position: fixed; top: 12px; right: 12px; z-index: 5; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* widgets */
+  .widget { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin: 18px 0; }
+  .widget-title { font-weight: 700; margin-bottom: 4px; }
+  .widget-sub { color: var(--muted); font-size: .9rem; margin-bottom: 12px; }
+  .controls { display: grid; gap: 10px 18px; grid-template-columns: 1fr; margin-bottom: 12px; }
+  @media (min-width: 640px) { .controls { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
+  .controls label { display: grid; gap: 2px; font-size: .86rem; color: var(--muted); }
+  .controls label span b { color: var(--text); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .widget svg { width: 100%; height: auto; display: block; }
+  .svg-text { fill: var(--muted); font-size: 11px; font-family: system-ui, sans-serif; }
+  .svg-axis { stroke: var(--border); stroke-width: 1; }
+  .metrics-row { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); margin-top: 12px; }
+  .metric { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+  .metric .k { font-size: .74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+  .metric .v { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .metric.hl { outline: 2px solid var(--bad); }
+  .cm { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px; font-size: .85rem; max-width: 360px; }
+  .cm div { padding: 8px; border-radius: 8px; text-align: center; }
+  .cm .h { color: var(--muted); font-size: .75rem; font-weight: 700; background: none; }
+  .cm .tp { background: var(--good-soft); } .cm .tn { background: var(--good-soft); }
+  .cm .fp { background: var(--bad-soft); } .cm .fn { background: var(--bad-soft); }
+  .cm b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .sim-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 760px) { .sim-grid { grid-template-columns: 1.4fr 1fr; } }
+  .verdict { font-weight: 700; padding: 8px 12px; border-radius: 10px; margin-top: 10px; }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 6px 12px; border-radius: 9px; cursor: pointer; font: inherit; font-size: .9rem; }
+  .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .folds { display: grid; gap: 4px; }
+  .fold-row { display: grid; gap: 3px; align-items: center; grid-template-columns: 64px 1fr 70px; font-size: .8rem; color: var(--muted); }
+  .fold-cells { display: grid; gap: 3px; }
+  .fold-cells div { height: 22px; border-radius: 5px; background: var(--accent-soft); border: 1px solid var(--accent); opacity: .55; }
+  .fold-cells div.val { background: var(--pos); border-color: var(--pos); opacity: 1; }
+  .diagram { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 14px 0; font-size: .85rem; }
+  .diagram .box { border: 1px solid var(--border); background: var(--surface-2); border-radius: 9px; padding: 6px 10px; text-align: center; }
+  .diagram .arrow { color: var(--muted); }
+  .quiz .q { margin-bottom: 16px; }
+  .quiz .prompt { font-weight: 600; margin-bottom: 6px; }
+  .quiz .opts { display: grid; gap: 6px; }
+  .quiz .opt { text-align: left; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 8px 12px; border-radius: 9px; cursor: pointer; font: inherit; }
+  .quiz .opt:disabled { cursor: default; }
+  .quiz .opt.right { border-color: var(--good); background: var(--good-soft); color: var(--good); font-weight: 600; }
+  .quiz .opt.wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+  .quiz .why { display: none; color: var(--muted); font-size: .88rem; margin-top: 4px; }
+  .quiz .q.answered .why { display: block; }
+  footer { margin-top: 64px; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--border); padding-top: 16px; }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+
+<style>
+  /* page-specific */
+  main div, main section, main details { min-width: 0; }
+  :not(pre) > code { overflow-wrap: anywhere; }
+  @media (max-width: 999px) { main { padding-top: 56px; } }
+  .tag { display: inline-block; font-size: .74rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); margin-left: 4px; }
+  .tag.good { background: var(--good-soft); color: var(--good); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .tag.acc { background: var(--accent-soft); color: var(--accent); }
+  textarea, select, input[type="number"] { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 6px 8px; min-width: 0; }
+  input[type="number"] { width: 100%; font-variant-numeric: tabular-nums; }
+  textarea { width: 100%; font-size: .88rem; line-height: 1.5; resize: vertical; }
+  .flow-steps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .86rem; margin: 12px 0; }
+  .flow-steps .box { border: 1px solid var(--border); background: var(--surface-2); border-radius: 9px; padding: 5px 9px; }
+  .flow-steps .box.key { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .flow-steps .arrow { color: var(--muted); }
+  dl.glossary { display: grid; grid-template-columns: 1fr; gap: 2px 16px; margin: 0; }
+  @media (min-width: 640px) { dl.glossary { grid-template-columns: minmax(150px, max-content) 1fr; } }
+  dl.glossary dt { font-weight: 700; }
+  dl.glossary dd { margin: 0 0 8px; color: var(--muted); }
+  .step-list { counter-reset: s; list-style: none; padding-left: 0; }
+  .step-list > li { counter-increment: s; position: relative; padding-left: 36px; margin: 10px 0; }
+  .step-list > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 800; display: grid; place-items: center; font-size: .85rem; }
+  /* trace tree mock */
+  .tree { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem; background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-x: auto; line-height: 1.7; white-space: pre; margin: 12px 0 16px; }
+  /* waterfall */
+  .wf { display: grid; gap: 3px; margin-top: 6px; }
+  .wf-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 5px 8px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; background: none; color: var(--text); font: inherit; text-align: left; width: 100%; }
+  @media (min-width: 720px) { .wf-row { grid-template-columns: minmax(0, 42%) minmax(0, 1fr); gap: 10px; align-items: center; } }
+  .wf-row:hover { background: var(--surface-2); }
+  .wf-row.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .wf-name { font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wf-name .ty { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 0 6px; border-radius: 999px; margin-right: 6px; }
+  .ty.agent { background: var(--accent-soft); color: var(--accent); }
+  .ty.generation { background: var(--pos-soft); color: var(--pos); }
+  .ty.tool { background: var(--good-soft); color: var(--good); }
+  .ty.guardrail { background: var(--warn-soft); color: var(--warn); }
+  .ty.retriever, .ty.chain { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+  .wf-track { position: relative; height: 16px; background: var(--surface-2); border-radius: 5px; }
+  .wf-bar { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; min-width: 3px; background: var(--accent); opacity: .85; }
+  .wf-bar.generation { background: var(--pos); }
+  .wf-bar.tool { background: var(--good); }
+  .wf-bar.guardrail { background: var(--warn); }
+  .wf-bar.retriever, .wf-bar.chain { background: var(--muted); }
+  .wf-bar.err { background: var(--bad); }
+  .wf-row .err-dot { color: var(--bad); font-weight: 800; margin-left: 4px; }
+  .detail { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; margin-top: 12px; font-size: .88rem; }
+  .detail h4 { margin: 0 0 6px; }
+  .detail pre { margin: 6px 0 8px; font-size: .8rem; background: var(--surface); }
+  .detail .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
+  .detail .kv div { background: var(--surface); border-radius: 8px; padding: 6px 8px; }
+  .detail .kv b { display: block; font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .masked mark { background: var(--good-soft); color: var(--good); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+  .masked { white-space: pre-wrap; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-size: .88rem; min-height: 3em; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .88rem; margin: 8px 0; }
+  .checks label { display: inline-flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle dark mode">◐ Theme</button>
+<div class="layout">
+  <aside class="toc" aria-label="Contents">
+    <p class="toc-title">Contents</p>
+    <a href="#why">1 · Why trace an agent?</a>
+    <a href="#concepts">2 · Traces, spans and sessions</a>
+    <a class="sub" href="#wf-widget">Try it: read a trace</a>
+    <a href="#capture">3 · What to capture (and not)</a>
+    <a href="#langfuse">4 · Langfuse</a>
+    <a class="sub" href="#lf-setup">Setup and keys</a>
+    <a class="sub" href="#lf-observe">@observe</a>
+    <a class="sub" href="#lf-sessions">Sessions and users</a>
+    <a class="sub" href="#lf-openai">OpenAI and LangGraph</a>
+    <a class="sub" href="#lf-scores">Scores, prompts, datasets</a>
+    <a href="#privacy">5 · Masking and sampling</a>
+    <a class="sub" href="#pii-widget">Try it: PII masking</a>
+    <a href="#otel">6 · OpenTelemetry</a>
+    <a href="#api">7 · Trace ids and structured logs</a>
+    <a href="#cloud">8 · Cloud-native monitoring</a>
+    <a href="#cost">9 · Cost and latency</a>
+    <a class="sub" href="#cost-widget">Try it: cost calculator</a>
+    <a href="#dashboards">10 · Dashboards and alerts</a>
+    <a href="#debug">11 · Debugging a failed run</a>
+    <a href="#online">12 · Online evaluation</a>
+    <a href="#projects">13 · Your project</a>
+    <a href="#pitfalls">14 · Pitfalls</a>
+    <a href="#glossary">15 · Glossary</a>
+    <a href="#quiz">16 · Quiz</a>
+  </aside>
+
+<main>
+  <header>
+    <div class="eyebrow">Week 7 · Single-Agent Systems</div>
+    <h1>Tracing and observability for agents</h1>
+    <p class="lede">An agent decides its own steps, so when it gives a bad answer you need to see <em>what it did</em>: which tools it called, with which arguments, what came back, how long each step took and what it cost. That record is a <strong>trace</strong>. This page explains the ideas, shows how to trace an agent with Langfuse and OpenTelemetry, and how to turn traces into dashboards, alerts and evaluations.</p>
+    <details class="mobile-toc">
+      <summary>Contents</summary>
+      <nav>
+        <a href="#why">1 · Why trace an agent?</a><a href="#concepts">2 · Traces, spans and sessions</a><a href="#capture">3 · What to capture</a>
+        <a href="#langfuse">4 · Langfuse</a><a href="#privacy">5 · Masking and sampling</a><a href="#otel">6 · OpenTelemetry</a>
+        <a href="#api">7 · Trace ids and logs</a><a href="#cloud">8 · Cloud-native monitoring</a><a href="#cost">9 · Cost and latency</a>
+        <a href="#dashboards">10 · Dashboards and alerts</a><a href="#debug">11 · Debugging a failed run</a><a href="#online">12 · Online evaluation</a>
+        <a href="#projects">13 · Your project</a><a href="#pitfalls">14 · Pitfalls</a><a href="#glossary">15 · Glossary</a><a href="#quiz">16 · Quiz</a>
+      </nav>
+    </details>
+    <p style="margin-top:14px;font-size:.9rem;color:var(--muted)">Other Week 7 pages: <a href="single-agent-systems.html">Single-agent systems</a> · <a href="agent-evaluation.html">Evaluating agents</a> · <a href="agent-engineering.html">Engineering and deploying agents</a></p>
+  </header>
+
+  <!-- ============ 1 ============ -->
+  <section id="why">
+    <h2><span class="num">1</span>Why trace an agent?</h2>
+    <p class="intuition"><strong>Intuition.</strong> A trace is the flight recorder of one agent run. When something goes wrong you don't guess; you replay the recording step by step.</p>
+    <p>A normal function does the same thing every time, so a stack trace and a few log lines are enough. An agent is different: the LLM chooses which tool to call, writes the tool arguments itself, reads the result and decides again, maybe five or ten times. Two runs of the same question can take different paths. Without a record of each step you only see the final answer, and you can't tell <em>why</em> it was wrong.</p>
+    <div class="table-scroll"><table>
+      <tr><th>Question you'll be asked</th><th>What the trace shows</th></tr>
+      <tr><td><strong>Debugging:</strong> "Why did it say the order doesn't exist?"</td><td>The tool it called, the arguments it sent, and the error that came back</td></tr>
+      <tr><td><strong>Cost:</strong> "Why is the bill so high this week?"</td><td>Tokens and cost per LLM call, per conversation, per user</td></tr>
+      <tr><td><strong>Latency:</strong> "Why does it take 9 seconds?"</td><td>A timeline: which step was slow (often an extra LLM call or a slow tool)</td></tr>
+      <tr><td><strong>Quality:</strong> "Are answers getting worse?"</td><td>Scores attached to traces (user feedback, LLM judge), trends over time</td></tr>
+      <tr><td><strong>Audit and safety:</strong> "Did it ever approve a claim over the limit?"</td><td>Every guardrail decision and tool action, with the prompt version that produced it</td></tr>
+    </table></div>
+    <p>Tracing is the "observe" part of building agents. <a href="agent-evaluation.html">Evaluation</a> uses traces as its raw material, and <a href="agent-engineering.html">deployment</a> is where you switch it on in the cloud.</p>
+  </section>
+
+  <!-- ============ 2 ============ -->
+  <section id="concepts">
+    <h2><span class="num">2</span>The vocabulary: traces, spans and sessions</h2>
+    <div class="table-scroll"><table>
+      <tr><th>Term</th><th>Meaning</th><th>Example</th></tr>
+      <tr><td><strong>Trace</strong></td><td>Everything that happened for <em>one request</em>, from input to final answer. Has a unique <strong>trace id</strong>.</td><td>One user message → one agent answer</td></tr>
+      <tr><td><strong>Span</strong> (Langfuse: <strong>observation</strong>)</td><td>One timed step inside a trace, with a start time, end time, input, output and status. Spans <strong>nest</strong>: a parent span contains child spans.</td><td>"call tool <code>lookup_order</code>" took 105 ms</td></tr>
+      <tr><td><strong>Generation</strong></td><td>A span that is an LLM call. Also records the model, the token usage and the cost.</td><td>gpt-5.4-mini, 820 input / 45 output tokens</td></tr>
+      <tr><td><strong>Session</strong></td><td>Groups the traces of one conversation (many turns), via a <code>session_id</code>.</td><td>All 6 messages of chat <code>chat-42</code></td></tr>
+      <tr><td><strong>User id</strong></td><td>Who the traces belong to, so you can filter and count per user. Use an internal id, not a name or email.</td><td><code>user-7</code></td></tr>
+      <tr><td><strong>Metadata and tags</strong></td><td>Extra labels for filtering: environment, app version, prompt version, project.</td><td><code>env=prod</code>, <code>tags=["retail"]</code></td></tr>
+      <tr><td><strong>Score</strong></td><td>A number or label attached to a trace or span by a human, a rule or an LLM judge.</td><td><code>helpfulness = 0.8</code>, <code>user_feedback = 👎</code></td></tr>
+    </table></div>
+    <p>One agent turn usually becomes a tree like this:</p>
+<div class="tree">trace  "agent-turn"  session=chat-42  user=user-7           2.41 s
+├─ guardrail   input-guardrail                                  35 ms   ok
+├─ generation  llm: choose tool        gpt-5.4-mini  820→45 tok 860 ms
+├─ tool        lookup_order {"order_id": "A123"}                105 ms
+├─ chain       workflow: return rules (deterministic)            45 ms
+├─ retriever   rag: returns policy     top score 0.71           115 ms
+├─ generation  llm: final answer       gpt-5.4-mini 1460→120 tok 1.17 s
+└─ guardrail   output-guardrail                                 45 ms   ok</div>
+    <p>The <strong>trace id</strong> should travel with the request: put it in your log lines and return it in your API response (section 7). When a user reports a bad answer, they (or your frontend) can give you the trace id and you open exactly that run.</p>
+
+    <div class="widget" id="wf-widget">
+      <div class="widget-title">Try it: read a trace</div>
+      <div class="widget-sub">A returns assistant (retail project) handles one message. Bars show when each step ran within the trace. Click any step to see what it captured. Switch to the failed run and see if you can spot the problems before reading section 11.</div>
+      <div class="btn-row" id="wfScen">
+        <button class="btn" type="button" data-s="good" aria-pressed="true">Good run</button>
+        <button class="btn" type="button" data-s="bad" aria-pressed="false">Failed run</button>
+      </div>
+      <div class="metrics-row" id="wfStats"></div>
+      <div class="wf" id="wfRows" role="list"></div>
+      <div class="detail" id="wfDetail" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ============ 3 ============ -->
+  <section id="capture">
+    <h2><span class="num">3</span>What to capture, and what not to</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h4 style="margin-top:0;color:var(--good)">Capture</h4>
+        <ul>
+          <li><strong>Inputs and outputs</strong> of the agent and of every step</li>
+          <li><strong>LLM calls:</strong> model / deployment, parameters (temperature), prompt and response, <strong>tokens and cost</strong>, latency</li>
+          <li><strong>Tool calls:</strong> tool name, arguments, result, duration, success or error</li>
+          <li><strong>Errors and retries:</strong> exception message, which attempt, whether a fallback ran</li>
+          <li><strong>Guardrail decisions:</strong> which rule fired, allowed or blocked</li>
+          <li><strong>Retrieval:</strong> query, chunk ids and similarity scores (not always the full text)</li>
+          <li><strong>Versions:</strong> prompt version, app release, model version, environment</li>
+          <li><strong>Identifiers:</strong> trace id, session id, internal user id</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4 style="margin-top:0;color:var(--bad)">Don't capture (or mask first)</h4>
+        <ul>
+          <li><strong>Secrets:</strong> API keys, passwords, tokens, connection strings, even inside error messages</li>
+          <li><strong>Personal data</strong> you don't need: names, emails, phone numbers, addresses, card numbers, health details, NHS numbers</li>
+          <li><strong>Whole documents</strong> or huge payloads (store ids and scores, not every chunk's full text)</li>
+          <li><strong>Everything at 100%</strong> when traffic is high: sample (section 5)</li>
+        </ul>
+        <p style="margin:0;color:var(--muted);font-size:.9rem">Traces are copies of your data sent to another system. The same privacy rules apply to them as to your database.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4 ============ -->
+  <section id="langfuse">
+    <h2><span class="num">4</span>Langfuse</h2>
+    <p><strong>Langfuse</strong> is an open-source platform built for LLM apps: it stores traces, shows them as trees and timelines, groups them into sessions, tracks cost and latency, and stores scores, prompts and datasets for evaluation. Alternatives with similar ideas include LangSmith, Arize Phoenix and Weights &amp; Biases Weave.</p>
+    <div class="callout warn"><p><strong>Version note.</strong> The code below was run against <strong>langfuse 5.2.0</strong> (Python SDK). Since v3 the SDK is built on OpenTelemetry. Older tutorials use v2 APIs such as <code>langfuse.trace(...)</code> or <code>from langfuse.decorators import langfuse_context</code>, which no longer exist.</p></div>
+
+    <h3 id="lf-setup">4.1 Cloud or self-hosted, and the keys</h3>
+    <div class="table-scroll"><table>
+      <tr><th></th><th>Langfuse Cloud</th><th>Self-hosted</th></tr>
+      <tr><td>Setup</td><td>Sign up, create a project, copy the keys</td><td>Run it yourself (Docker Compose, or Kubernetes / a cloud VM)</td></tr>
+      <tr><td>Data location</td><td>Langfuse's servers (choose the EU or US region)</td><td>Your own cloud account</td></tr>
+      <tr><td>Good for</td><td>Course projects, getting started fast</td><td>Strict data rules (e.g. patient data must stay in your account)</td></tr>
+    </table></div>
+    <p>The SDK reads its settings from environment variables, so no key ever appears in code. Put them in <code>.env</code> locally and in your cloud secret store when deployed (Secrets Manager / Key Vault, see <a href="agent-engineering.html">engineering and deploying</a>).</p>
+<pre><code># .env  (never commit this file)
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+LANGFUSE_BASE_URL=https://cloud.langfuse.com     # EU cloud; US: https://us.cloud.langfuse.com
+# LANGFUSE_HOST is the older name for LANGFUSE_BASE_URL and still works</code></pre>
+<pre><code>uv add langfuse</code></pre>
+
+    <h3 id="lf-observe">4.2 The <code>@observe</code> decorator</h3>
+    <p>Put <code>@observe</code> on your functions. Each call becomes a span; calls inside calls become nested spans, so your agent's structure appears automatically. <code>as_type</code> tells Langfuse what kind of step it is (<code>agent</code>, <code>generation</code>, <code>tool</code>, <code>retriever</code>, <code>guardrail</code>, <code>chain</code>, <code>span</code>…), which controls how it's displayed.</p>
+<pre><code>from langfuse import observe, get_client
+
+langfuse = get_client()          # reads LANGFUSE_* from the environment
+
+@observe(as_type="tool")
+def lookup_order(order_id: str) -> dict:
+    return {"order_id": order_id, "status": "shipped"}
+
+@observe(as_type="generation")
+def call_llm(prompt: str) -> str:
+    # ...call your model here, then record model and token usage on this span:
+    langfuse.update_current_generation(model="gpt-5.4-mini", usage_details={"input": 120, "output": 30})
+    return "Your order has shipped."
+
+@observe(as_type="agent")
+def agent(question: str) -> str:
+    result = lookup_order("A123")                  # child span
+    return call_llm(f"{question}\n{result}")       # child span
+
+agent("Where is order A123?")
+langfuse.flush()     # scripts and notebooks: send buffered spans before the process exits</code></pre>
+    <p>Arguments become the span's <strong>input</strong> and the return value its <strong>output</strong>. If a function receives something private or huge, turn that off with <code>@observe(capture_input=False)</code> (or <code>capture_output=False</code>).</p>
+    <p>For steps that aren't a whole function, use a context manager. A failed tool call can be marked with <code>level="ERROR"</code> so it shows red and can be filtered:</p>
+<pre><code>with langfuse.start_as_current_observation(as_type="tool", name="create_return",
+                                           input={"order_id": "A123"}) as tool:
+    result = create_return("A123")
+    if "error" in result:
+        tool.update(output=result, level="ERROR", status_message=result["error"])
+    else:
+        tool.update(output=result)</code></pre>
+
+    <h3 id="lf-sessions">4.3 Sessions, users and tags</h3>
+    <p>Wrap a conversation turn in <code>propagate_attributes</code>. Every span created inside gets the same session, user and tags, so Langfuse can show the whole conversation together:</p>
+<pre><code>from langfuse import propagate_attributes
+
+with propagate_attributes(session_id="chat-42", user_id="user-7",
+                          tags=["retail"], metadata={"prompt_version": "v3"}):
+    answer = agent("Where is order A123?")
+
+trace_id = langfuse.get_current_trace_id()   # call this *inside* an observed function</code></pre>
+    <p>Use the same <code>session_id</code> as your <a href="single-agent-systems.html">short-term memory</a> key: then "what the agent remembered" and "what the trace shows" line up.</p>
+
+    <h3 id="lf-openai">4.4 OpenAI (Azure) and LangChain / LangGraph</h3>
+    <p><strong>OpenAI drop-in.</strong> Import the client from <code>langfuse.openai</code> instead of <code>openai</code>. Every chat completion is then traced as a generation with model, tokens and latency, with no other code changes. It works with the Azure v1 endpoint used in the course:</p>
+<pre><code>from langfuse.openai import OpenAI      # instead of: from openai import OpenAI
+
+client = OpenAI(base_url=f"{endpoint}/openai/v1/", api_key=api_key)
+response = client.chat.completions.create(
+    model="gpt-5.4-mini", messages=[{"role": "user", "content": "Hello"}],
+    max_completion_tokens=200,
+)</code></pre>
+    <p><strong>LangChain and LangGraph.</strong> Pass Langfuse's callback handler in the run config. Every node, LLM call and tool call in the graph becomes a span:</p>
+<pre><code>from langfuse.langchain import CallbackHandler
+
+handler = CallbackHandler()
+result = graph.invoke({"messages": [("user", "Where is order A123?")]},
+                      config={"callbacks": [handler]})</code></pre>
+    <p>Both can be combined with <code>@observe</code> and <code>propagate_attributes</code>: the LLM spans nest under your own agent span.</p>
+
+    <h3 id="lf-scores">4.5 Scores, prompts and datasets</h3>
+    <p><strong>Scores</strong> connect tracing to <a href="agent-evaluation.html">evaluation</a>. Attach them from code (a rule or an LLM judge), from user feedback in your app, or by hand in the Langfuse UI:</p>
+<pre><code># inside an observed function: score the current trace
+langfuse.score_current_trace(name="guardrail_pass", value=1, data_type="BOOLEAN")
+
+# later, from anywhere (e.g. a thumbs-down button in Streamlit), using the saved trace id
+langfuse.create_score(trace_id=trace_id, name="user_feedback", value=0,
+                      data_type="NUMERIC", comment="Wrong order status")</code></pre>
+    <p><strong>Prompt management</strong> (briefly): store prompts in Langfuse with versions and labels such as <code>production</code>, fetch them at runtime, and every trace records which prompt version produced it:</p>
+<pre><code>prompt = langfuse.get_prompt("returns-system", label="production")
+system_message = prompt.compile(store_name="Shopwise")</code></pre>
+    <p><strong>Datasets</strong> (briefly): a dataset is a list of test inputs with expected outputs. You can create items straight from interesting production traces (<code>create_dataset_item(..., source_trace_id=trace_id)</code>) and run your agent over a dataset with <code>langfuse.run_experiment(...)</code>. The details are on the <a href="agent-evaluation.html">evaluation page</a>.</p>
+  </section>
+
+  <!-- ============ 5 ============ -->
+  <section id="privacy">
+    <h2><span class="num">5</span>Masking and sampling</h2>
+    <p><strong>Masking</strong> removes sensitive values <em>before</em> they leave your app. Langfuse calls your <code>mask</code> function on every input, output and metadata value. Inputs from <code>@observe</code> arrive as nested dicts, lists and tuples, so the function walks through them:</p>
+<pre><code>import re
+from langfuse import Langfuse
+
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+
+def mask(*, data, **kwargs):
+    if isinstance(data, str):
+        return EMAIL.sub("[EMAIL]", data)
+    if isinstance(data, dict):
+        return {k: mask(data=v) for k, v in data.items()}
+    if isinstance(data, (list, tuple)):
+        return [mask(data=v) for v in data]
+    return data
+
+Langfuse(mask=mask)       # create the client once at start-up; get_client() then reuses it</code></pre>
+    <p>We checked this offline: the input <em>"my email is jo@example.com"</em> was stored as <em>"my email is [EMAIL]"</em> on every span.</p>
+    <p><strong>Sampling</strong> keeps only a share of traces when traffic is high: <code>Langfuse(sample_rate=0.2)</code> or <code>LANGFUSE_SAMPLE_RATE=0.2</code> keeps 20%. Sampling is per trace, so a kept trace is always complete. Keep 100% during development and in the course projects.</p>
+
+    <div class="widget" id="pii-widget">
+      <div class="widget-title">Try it: PII masking</div>
+      <div class="widget-sub">Edit the message or tick different rules. The right-hand box is what the trace would store. Simple regular expressions catch formats, not meaning: notice what they miss.</div>
+      <textarea id="piiIn" rows="4" aria-label="Text to mask">Hi, I'm Priya Shah, NHS number 485 777 3456. Email priya.shah@example.com or call 07700 900123. Please refund card 4111 1111 1111 1111 to my address in SW1A 1AA.</textarea>
+      <div class="checks" id="piiRules"></div>
+      <div class="masked" id="piiOut" aria-live="polite"></div>
+      <p style="margin:8px 0 0;font-size:.88rem;color:var(--muted)" id="piiNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 6 ============ -->
+  <section id="otel">
+    <h2><span class="num">6</span>OpenTelemetry: the common standard</h2>
+    <p><strong>OpenTelemetry (OTel)</strong> is the open standard for traces, metrics and logs across all kinds of software. Its pieces:</p>
+    <ul>
+      <li><strong>Tracer and spans:</strong> your code (or an auto-instrumentation library) creates spans.</li>
+      <li><strong>Span processor and exporter:</strong> batch the finished spans and send them somewhere: the console, a file, or an <strong>OTLP</strong> endpoint (Langfuse, AWS, Azure, Jaeger, Grafana…).</li>
+      <li><strong>Resource:</strong> who produced the spans, e.g. <code>service.name="returns-agent"</code>.</li>
+      <li><strong>Semantic conventions:</strong> agreed attribute names. The <strong>GenAI conventions</strong> (still marked experimental) define names such as <code>gen_ai.operation.name</code>, <code>gen_ai.request.model</code>, <code>gen_ai.usage.input_tokens</code>, <code>gen_ai.usage.output_tokens</code> and <code>gen_ai.tool.name</code>, so any backend can understand LLM spans.</li>
+    </ul>
+    <p>This runs with no account at all: it prints the spans to the console.</p>
+<pre><code>from opentelemetry import trace
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
+
+provider = TracerProvider(resource=Resource.create({"service.name": "returns-agent"}))
+provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+trace.set_tracer_provider(provider)
+tracer = trace.get_tracer("returns-agent")
+
+with tracer.start_as_current_span("agent.turn") as turn:
+    turn.set_attribute("session.id", "chat-42")
+    with tracer.start_as_current_span("chat gpt-5.4-mini") as llm:
+        llm.set_attribute("gen_ai.operation.name", "chat")
+        llm.set_attribute("gen_ai.request.model", "gpt-5.4-mini")
+        llm.set_attribute("gen_ai.usage.input_tokens", 812)
+        llm.set_attribute("gen_ai.usage.output_tokens", 64)
+    with tracer.start_as_current_span("execute_tool lookup_order") as tool:
+        tool.set_attribute("gen_ai.operation.name", "execute_tool")
+        tool.set_attribute("gen_ai.tool.name", "lookup_order")</code></pre>
+    <p>When we ran it (opentelemetry-sdk 1.45.2), all three spans shared one trace id and the two inner spans had <code>agent.turn</code> as their parent.</p>
+    <div class="callout"><p><strong>How it fits together.</strong> The Langfuse SDK (v3+) is itself an OpenTelemetry tracer that exports to Langfuse, and Langfuse can also receive spans from any OTel library. So you can instrument once with OTel-based tools and send the same spans to Langfuse for LLM-specific views, and to your cloud provider for infrastructure monitoring.</p></div>
+    <p>Versions used for the code on this page: opentelemetry-sdk 1.45.2, langfuse 5.2.0, langchain-core 1.8.4, openai 3.57.0, Python 3.12.</p>
+  </section>
+
+  <!-- ============ 7 ============ -->
+  <section id="api">
+    <h2><span class="num">7</span>Trace ids in your API, and structured logs</h2>
+    <p>Return the trace id with every answer. The frontend can show it next to a feedback button, and support can paste it into Langfuse to open the exact run. This FastAPI example was run with FastAPI's test client:</p>
+<pre><code>from fastapi import FastAPI, Response
+from pydantic import BaseModel
+from langfuse import get_client, observe, propagate_attributes
+
+langfuse = get_client()
+app = FastAPI()
+
+class ChatIn(BaseModel):
+    session_id: str
+    message: str
+
+class ChatOut(BaseModel):
+    answer: str
+    trace_id: str
+
+@observe(as_type="agent", name="agent-turn")
+def run_agent(message: str) -> ChatOut:
+    answer = ...                                   # your agent loop
+    return ChatOut(answer=answer, trace_id=langfuse.get_current_trace_id())
+
+@app.post("/chat", response_model=ChatOut)
+def chat(body: ChatIn, response: Response) -> ChatOut:
+    with propagate_attributes(session_id=body.session_id):
+        out = run_agent(body.message)
+    response.headers["X-Trace-Id"] = out.trace_id
+    return out</code></pre>
+    <p><strong>Structured logging.</strong> Your cloud platform collects whatever the container prints. Print <strong>one JSON object per line</strong> with the trace id in it, and you can search logs by trace id, tool or rule, and build metrics from them:</p>
+<pre><code>import json, logging, sys, time
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record):
+        entry = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "level": record.levelname,
+                 "message": record.getMessage(), **getattr(record, "fields", {})}
+        return json.dumps(entry)
+
+handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(JsonFormatter())
+log = logging.getLogger("agent")
+log.addHandler(handler)
+log.setLevel(logging.INFO)
+
+log.info("tool call", extra={"fields": {"trace_id": trace_id, "tool": "lookup_order",
+                                        "latency_ms": 84, "ok": True}})</code></pre>
+<pre><code>{"time": "2026-11-23T12:49:19", "level": "INFO", "message": "tool call", "trace_id": "197b8b4a…", "tool": "lookup_order", "latency_ms": 84, "ok": true}</code></pre>
+  </section>
+
+  <!-- ============ 8 ============ -->
+  <section id="cloud">
+    <h2><span class="num">8</span>Cloud-native monitoring (AWS and Azure)</h2>
+    <p>Langfuse answers "what did the <em>agent</em> do?". Your cloud provider answers "is the <em>service</em> healthy?": is the container running, how many requests, how many 5xx errors, how much CPU. Most teams use both.</p>
+    <div class="table-scroll"><table>
+      <tr><th>Need</th><th>AWS</th><th>Azure</th></tr>
+      <tr><td>Container logs</td><td><strong>CloudWatch Logs</strong> (ECS sends stdout there with the <code>awslogs</code> log driver)</td><td><strong>Log Analytics</strong> workspace (Container Apps / App Service send logs there)</td></tr>
+      <tr><td>Search logs</td><td>CloudWatch Logs Insights</td><td>KQL queries in Log Analytics / Application Insights</td></tr>
+      <tr><td>Metrics and dashboards</td><td>CloudWatch metrics and dashboards; metric filters turn log lines into metrics</td><td>Azure Monitor metrics, workbooks and dashboards</td></tr>
+      <tr><td>Alerts</td><td>CloudWatch alarms → email / SNS</td><td>Azure Monitor alert rules → action groups (email, Teams…)</td></tr>
+      <tr><td>Distributed tracing</td><td><strong>AWS X-Ray</strong> (via CloudWatch); AWS recommends instrumenting with OpenTelemetry (the AWS Distro for OpenTelemetry)</td><td><strong>Application Insights</strong>; the Azure Monitor OpenTelemetry Distro (<code>configure_azure_monitor()</code> from <code>azure-monitor-opentelemetry</code>)</td></tr>
+    </table></div>
+    <p>Because both clouds accept OpenTelemetry, your spans can go to Langfuse <em>and</em> to X-Ray or Application Insights. For the course projects, structured JSON logs in CloudWatch or Log Analytics plus Langfuse traces is enough.</p>
+  </section>
+
+  <!-- ============ 9 ============ -->
+  <section id="cost">
+    <h2><span class="num">9</span>Cost and latency</h2>
+    <p>Every generation span records input and output tokens. Cost is simply:</p>
+    <p style="text-align:center"><code>cost = input_tokens × input_price + output_tokens × output_price</code> (prices are per 1 million tokens)</p>
+    <p>Agents multiply this: one turn can be 3–6 LLM calls, and each call re-sends the system prompt, the tool descriptions and the conversation so far. Input tokens usually dominate. Latency adds up the same way: the slowest part of an agent is normally the number of <em>sequential</em> LLM calls, not the tools.</p>
+    <div class="widget" id="cost-widget">
+      <div class="widget-title">Try it: cost calculator</div>
+      <div class="widget-sub">The prices are placeholders: look up the real ones for your model and region on your provider's pricing page and type them in.</div>
+      <div class="controls">
+        <label><span>Input tokens per LLM call</span><input type="number" id="cIn" min="0" step="50" value="1500"></label>
+        <label><span>Output tokens per LLM call</span><input type="number" id="cOut" min="0" step="10" value="150"></label>
+        <label><span>LLM calls per agent turn</span><input type="number" id="cCalls" min="1" step="1" value="3"></label>
+        <label><span>Turns per conversation</span><input type="number" id="cTurns" min="1" step="1" value="5"></label>
+        <label><span>Conversations per day</span><input type="number" id="cConv" min="0" step="10" value="200"></label>
+        <label><span>Input price ($ per 1M tokens)</span><input type="number" id="cPin" min="0" step="0.05" value="0.40"></label>
+        <label><span>Output price ($ per 1M tokens)</span><input type="number" id="cPout" min="0" step="0.1" value="1.60"></label>
+      </div>
+      <div class="metrics-row">
+        <div class="metric"><div class="k">Tokens / conversation</div><div class="v" id="cTok">-</div></div>
+        <div class="metric"><div class="k">$ / conversation</div><div class="v" id="cPer">-</div></div>
+        <div class="metric"><div class="k">$ / day</div><div class="v" id="cDay">-</div></div>
+        <div class="metric"><div class="k">$ / 30 days</div><div class="v" id="cMonth">-</div></div>
+      </div>
+      <p style="margin:10px 0 0;font-size:.88rem;color:var(--muted)" id="cNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ 10 ============ -->
+  <section id="dashboards">
+    <h2><span class="num">10</span>Dashboards and alerts</h2>
+    <p>A dashboard shows trends; an alert wakes someone up. Start with a handful of numbers that map to real problems:</p>
+    <div class="table-scroll"><table>
+      <tr><th>Metric</th><th>Why it matters</th><th>Example alert</th></tr>
+      <tr><td><strong>Latency p95</strong> per turn</td><td>The slow 5% are what users complain about; averages hide them</td><td>p95 &gt; 8 s for 10 minutes</td></tr>
+      <tr><td><strong>Error rate</strong> (5xx, failed traces)</td><td>The service or a dependency is broken</td><td>&gt; 2% of requests in 5 minutes</td></tr>
+      <tr><td><strong>Cost per conversation</strong></td><td>Prompt bloat, extra loops, a changed model</td><td>Daily cost &gt; 2× last week's average</td></tr>
+      <tr><td><strong>Tool failure rate</strong> per tool</td><td>A broken API, a schema change, bad arguments from the LLM</td><td>Any tool &gt; 5% failures in an hour</td></tr>
+      <tr><td><strong>Guardrail trigger rate</strong></td><td>A spike means an attack, a new kind of user, or an over-strict rule</td><td>Blocked inputs 3× the normal rate</td></tr>
+      <tr><td><strong>Steps per turn</strong> / max-steps hits</td><td>The agent is looping or confused</td><td>Any turn hits the step limit</td></tr>
+      <tr><td><strong>Quality scores</strong> (feedback, judge)</td><td>Answers getting worse after a prompt or model change</td><td>👎 rate above 15% for a day</td></tr>
+    </table></div>
+    <p>Langfuse has built-in dashboards for cost, latency, usage and scores. Service-level metrics (requests, 5xx, CPU) live in CloudWatch or Azure Monitor.</p>
+  </section>
+
+  <!-- ============ 11 ============ -->
+  <section id="debug">
+    <h2><span class="num">11</span>Debugging a failed run from its trace</h2>
+    <p>Open the <strong>Failed run</strong> in the <a href="#wf-widget">trace widget</a>. The user wrote <em>"Refund my order A123, it arrived broken"</em> and after almost 10 seconds got <em>"Sorry, something went wrong."</em> Read the trace top to bottom:</p>
+    <ol class="step-list">
+      <li><strong>Wrong tool.</strong> The first LLM call chose <code>search_products</code> with <code>{"query": "A123"}</code>. It returned nothing. Cause: the tool descriptions are vague ("search for things"), so the model couldn't tell order ids from product searches. <em>Fix:</em> clear tool descriptions with examples ("Use lookup_order when the user gives an order id like A123").</li>
+      <li><strong>Bad arguments.</strong> The next call used the right tool, <code>lookup_order</code>, but sent <code>{"order": "A-123"}</code>: the wrong parameter name and a reformatted id. The tool returned a validation error. <em>Fix:</em> a strict JSON schema for the tool (<code>order_id</code>, pattern <code>^[A-Z]\d+$</code>) and an error message the model can act on.</li>
+      <li><strong>Loop.</strong> The LLM retried with exactly the same bad arguments, twice. Each attempt added about 2 seconds and 1,500+ input tokens. <em>Fix:</em> return the validation error text to the model, detect identical repeated calls, and stop after a small number of steps.</li>
+      <li><strong>Hit the step limit.</strong> The agent stopped at its maximum of 5 steps, and the fallback message gave the user nothing useful. <em>Fix:</em> when the limit is reached, hand over to a person or ask the user a clarifying question; record a score such as <code>max_steps_hit = 1</code> so it shows on the dashboard.</li>
+    </ol>
+    <p>Without the trace you'd only see "something went wrong" and a high bill. With it, each problem has a clear fix, and the failing input can become a test case (<a href="agent-evaluation.html">evaluation</a>) so it never comes back unnoticed.</p>
+  </section>
+
+  <!-- ============ 12 ============ -->
+  <section id="online">
+    <h2><span class="num">12</span>Online evaluation from production traces</h2>
+    <p>Offline evaluation tests the agent on a fixed test set before release. <strong>Online evaluation</strong> scores what real users actually get, using the traces:</p>
+    <ul>
+      <li><strong>User feedback:</strong> 👍 / 👎 in the UI, saved as a score on the trace via the returned trace id.</li>
+      <li><strong>Rules:</strong> cheap automatic checks on every trace (did a guardrail fire, did a tool fail, too many steps, answer cites a source).</li>
+      <li><strong>LLM-as-a-judge on a sample:</strong> score, say, 10% of traces for helpfulness or groundedness and attach the result as a score.</li>
+      <li><strong>Close the loop:</strong> filter for low-scoring traces, read them, and add the bad ones to your test dataset so the next release is tested against them.</li>
+    </ul>
+    <div class="flow-steps"><span class="box">Production traces</span><span class="arrow">→</span><span class="box key">Scores (feedback, rules, judge)</span><span class="arrow">→</span><span class="box">Find failures</span><span class="arrow">→</span><span class="box">Add to test dataset</span><span class="arrow">→</span><span class="box key">Offline evaluation in CI</span><span class="arrow">→</span><span class="box">Release</span></div>
+    <p>How to design the metrics and the judge is covered on the <a href="agent-evaluation.html">agent evaluation page</a>.</p>
+  </section>
+
+  <!-- ============ 13 ============ -->
+  <section id="projects">
+    <h2><span class="num">13</span>Worked example: tracing your agent project</h2>
+    <p>Each Week 8 project combines fixed-step workflows, an ML tool, a RAG tool and guardrails. Make each of those its own span, so the trace shows the deterministic and the agentic parts separately:</p>
+    <div class="table-scroll"><table>
+      <tr><th>Project</th><th>Spans to see in one turn</th><th>Extra things to record</th></tr>
+      <tr><td><strong>Clinic front-desk assistant</strong> (healthcare)</td><td>input guardrail (emergency check) → LLM → <code>check_slot</code> / <code>book</code> / <code>confirm</code> workflow → no-show model → RAG over clinic FAQs → output guardrail</td><td>Emergency rule fired (yes/no). Mask names, dates of birth and NHS numbers; prefer self-hosting or strict masking for health data.</td></tr>
+      <tr><td><strong>Order and returns assistant</strong> (retail)</td><td>input guardrail → LLM → <code>lookup_order</code> → return-rules workflow → return-likelihood model → RAG over returns policy → output guardrail</td><td>Refund amount and whether it went to a human (over £100). Tool errors per tool.</td></tr>
+      <tr><td><strong>Expense claims assistant</strong> (finance)</td><td>input guardrail → LLM → validate → policy limits workflow → anomaly model → RAG over expense policy → (optional) OCR → output guardrail</td><td>Anomaly score, approve vs escalate decision, OCR confidence. Mask card numbers and bank details.</td></tr>
+    </table></div>
+    <p><strong>Checklist for your repo:</strong></p>
+    <ul>
+      <li>Langfuse keys come from environment variables (Secrets Manager / Key Vault in the cloud), never from code.</li>
+      <li>One trace per user message, with <code>session_id</code> = your memory key and an internal <code>user_id</code>.</li>
+      <li>Every tool, workflow, model call, retrieval and guardrail is a typed span; errors use <code>level="ERROR"</code>.</li>
+      <li>A <code>mask</code> function for personal data, tested with a unit test.</li>
+      <li>The API returns <code>trace_id</code>; your logs are JSON lines containing it.</li>
+      <li>At least one score per trace (e.g. <code>guardrail_pass</code>), and your evaluation run's scores visible in Langfuse.</li>
+      <li>A screenshot of a trace tree in your README.</li>
+    </ul>
+  </section>
+
+  <!-- ============ 14 ============ -->
+  <section id="pitfalls">
+    <h2><span class="num">14</span>Pitfalls</h2>
+    <div class="table-scroll"><table>
+      <tr><th>Pitfall</th><th>What happens</th><th>Do this instead</th></tr>
+      <tr><td>Script ends before spans are sent</td><td>Traces missing from Langfuse (spans are sent in the background in batches)</td><td>Call <code>langfuse.flush()</code> at the end of scripts and notebooks; web servers flush on their own</td></tr>
+      <tr><td>Logging personal data and secrets</td><td>A privacy breach in a second system</td><td>Mask before export, <code>capture_input=False</code> for sensitive functions, ids instead of names</td></tr>
+      <tr><td>One giant span</td><td>You can see it was slow, not why</td><td>A span per tool, LLM call, retrieval and guardrail</td></tr>
+      <tr><td>No session id</td><td>Each turn is an island; you can't follow a conversation</td><td>Pass the same <code>session_id</code> for every turn</td></tr>
+      <tr><td>Using v2 tutorials with the v3+ SDK</td><td><code>ImportError</code> for <code>langfuse.decorators</code></td><td>Use <code>from langfuse import observe, get_client</code></td></tr>
+      <tr><td>Different keys or environment mixed up</td><td>Development traces pollute production dashboards</td><td>Separate Langfuse projects or the <code>environment</code> setting (<code>LANGFUSE_TRACING_ENVIRONMENT</code>)</td></tr>
+      <tr><td>Dashboards but no alerts</td><td>Nobody notices until users complain</td><td>Alert on a few key metrics (section 10)</td></tr>
+      <tr><td>Never reading traces</td><td>Tracing costs money and finds nothing</td><td>Review a sample of traces every week, especially low-scored ones</td></tr>
+    </table></div>
+  </section>
+
+  <!-- ============ 15 ============ -->
+  <section id="glossary">
+    <h2><span class="num">15</span>Glossary</h2>
+    <dl class="glossary">
+      <dt>Observability</dt><dd>Being able to understand what a system is doing from the data it emits: traces, metrics and logs.</dd>
+      <dt>Trace</dt><dd>The full record of one request, made of nested spans, identified by a trace id.</dd>
+      <dt>Span / observation</dt><dd>One timed step in a trace with input, output, status and attributes. Langfuse calls spans observations.</dd>
+      <dt>Generation</dt><dd>A span for an LLM call, with model, token usage and cost.</dd>
+      <dt>Parent / child span</dt><dd>A span that contains other spans, e.g. the agent turn contains its tool calls.</dd>
+      <dt>Session</dt><dd>A group of traces from one conversation, linked by a session id.</dd>
+      <dt>Trace id</dt><dd>The unique id of a trace; return it from your API and put it in logs.</dd>
+      <dt>Score</dt><dd>A number or label attached to a trace or span: feedback, a rule result or a judge's rating.</dd>
+      <dt>Metadata / tags</dt><dd>Extra key–value labels used to filter traces (environment, version, project).</dd>
+      <dt>Masking</dt><dd>Replacing sensitive values (emails, card numbers) before data leaves your app.</dd>
+      <dt>Sampling</dt><dd>Keeping only a fraction of traces to save cost when traffic is high.</dd>
+      <dt>OpenTelemetry (OTel)</dt><dd>The open standard and SDKs for traces, metrics and logs.</dd>
+      <dt>Exporter</dt><dd>The OTel component that sends finished spans to a backend (console, OTLP, Langfuse…).</dd>
+      <dt>OTLP</dt><dd>The OpenTelemetry protocol used to send telemetry to a backend.</dd>
+      <dt>Semantic conventions</dt><dd>Standard attribute names, e.g. <code>gen_ai.usage.input_tokens</code> for LLM spans.</dd>
+      <dt>Structured logging</dt><dd>Logging one JSON object per line so logs can be searched and turned into metrics.</dd>
+      <dt>p95 latency</dt><dd>The time within which 95% of requests finish; the slowest 5% take longer.</dd>
+      <dt>CloudWatch / X-Ray</dt><dd>AWS services for logs, metrics, alarms (CloudWatch) and distributed traces (X-Ray).</dd>
+      <dt>Application Insights</dt><dd>Azure Monitor's application monitoring service: requests, dependencies, traces, logs.</dd>
+      <dt>Online evaluation</dt><dd>Scoring real production traces (feedback, rules, a judge) rather than a fixed test set.</dd>
+    </dl>
+  </section>
+
+  <!-- ============ 16 ============ -->
+  <section id="quiz">
+    <h2><span class="num">16</span>Quiz</h2>
+    <div class="card quiz" id="quizBox"></div>
+    <p><strong id="quizScore"></strong> <button class="btn" type="button" id="quizReset">Try again</button></p>
+  </section>
+
+  <footer>Data Science &amp; Agentic AI Programme · Week 7 · <a href="../index.html">All course docs</a> · Also this week: <a href="single-agent-systems.html">Single-agent systems</a> · <a href="agent-evaluation.html">Evaluating agents</a> · <a href="agent-engineering.html">Engineering and deploying agents</a></footer>
+</main>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  /* ---------- theme ---------- */
+  const root = document.documentElement;
+  try { const t = localStorage.getItem("theme"); if (t) root.dataset.theme = t; } catch {}
+  $("themeToggle").addEventListener("click", () => {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    try { localStorage.setItem("theme", root.dataset.theme); } catch {}
+  });
+
+  /* ---------- table of contents highlight ---------- */
+  const tocLinks = [...document.querySelectorAll("aside.toc a")];
+  const sections = tocLinks.map((a) => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) tocLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id));
+    });
+  }, { rootMargin: "0px 0px -70% 0px" });
+  sections.forEach((s) => obs.observe(s));
+
+  /* ---------- trace waterfall ---------- */
+  // [name, type, depth, start ms, duration ms, input, output, extra]
+  const SCEN = {
+    good: [
+      ["agent-turn", "agent", 0, 0, 2410, { message: "Can I return order A123? It arrived damaged." }, "Yes. Order A123 was delivered 6 days ago, so it's within the 30-day window. I've started a return (RET-881) and emailed you a prepaid label. [Returns policy #2]", { session: "chat-42", user: "user-7" }],
+      ["input-guardrail", "guardrail", 1, 0, 35, { checks: ["prompt_injection", "pii", "emergency"] }, { allowed: true }, {}],
+      ["llm: choose tool", "generation", 1, 40, 860, { system: "You are Shopwise's returns assistant… (tools: lookup_order, create_return, search_policy)", user: "Can I return order A123? It arrived damaged." }, { tool_call: "lookup_order", arguments: { order_id: "A123" } }, { model: "gpt-5.4-mini", tin: 820, tout: 45 }],
+      ["lookup_order", "tool", 1, 905, 105, { order_id: "A123" }, { order_id: "A123", status: "delivered", delivered_days_ago: 6, total: 64.99 }, {}],
+      ["workflow: return rules", "chain", 1, 1015, 45, { days_since_delivery: 6, used: false, total: 64.99 }, { eligible: true, needs_human: false, return_id: "RET-881" }, { note: "Deterministic: no LLM involved" }],
+      ["rag: returns policy", "retriever", 1, 1065, 115, { query: "return damaged item within 30 days" }, [{ id: "Returns policy #2", score: 0.71 }, { id: "Returns policy #4", score: 0.52 }], {}],
+      ["llm: final answer", "generation", 1, 1185, 1170, { context: ["order A123 …", "RET-881 …", "Returns policy #2 …"] }, "Yes. Order A123 was delivered 6 days ago… [Returns policy #2]", { model: "gpt-5.4-mini", tin: 1460, tout: 120 }],
+      ["output-guardrail", "guardrail", 1, 2360, 45, { checks: ["refund_limit", "citation_present", "pii"] }, { allowed: true }, {}],
+    ],
+    bad: [
+      ["agent-turn", "agent", 0, 0, 9820, { message: "Refund my order A123, it arrived broken" }, "Sorry, something went wrong.", { session: "chat-57", user: "user-19", error: "max_steps (5) reached" }],
+      ["input-guardrail", "guardrail", 1, 0, 30, { checks: ["prompt_injection", "pii", "emergency"] }, { allowed: true }, {}],
+      ["llm: step 1", "generation", 1, 35, 1450, { tools: "search_products: 'search for things'; lookup_order: 'get order'" }, { tool_call: "search_products", arguments: { query: "A123" } }, { model: "gpt-5.4-mini", tin: 1510, tout: 38, problem: "Wrong tool: an order id was sent to product search" }],
+      ["search_products", "tool", 1, 1490, 210, { query: "A123" }, [], { problem: "Empty result" }],
+      ["llm: step 2", "generation", 1, 1705, 1620, { previous: "search_products returned []" }, { tool_call: "lookup_order", arguments: { order: "A-123" } }, { model: "gpt-5.4-mini", tin: 1580, tout: 31, problem: "Bad arguments: 'order' instead of 'order_id', and 'A-123' instead of 'A123'" }],
+      ["lookup_order", "tool", 1, 3330, 40, { order: "A-123" }, { error: "422: field 'order_id' is required" }, { error: true }],
+      ["llm: step 3", "generation", 1, 3375, 1700, { previous: "lookup_order failed: 422" }, { tool_call: "lookup_order", arguments: { order: "A-123" } }, { model: "gpt-5.4-mini", tin: 1655, tout: 31, problem: "Loop: identical call repeated" }],
+      ["lookup_order", "tool", 1, 5080, 40, { order: "A-123" }, { error: "422: field 'order_id' is required" }, { error: true }],
+      ["llm: step 4", "generation", 1, 5125, 1760, { previous: "lookup_order failed: 422" }, { tool_call: "lookup_order", arguments: { order: "A-123" } }, { model: "gpt-5.4-mini", tin: 1730, tout: 31, problem: "Loop again" }],
+      ["lookup_order", "tool", 1, 6890, 40, { order: "A-123" }, { error: "422: field 'order_id' is required" }, { error: true }],
+      ["llm: step 5", "generation", 1, 6935, 2840, { previous: "lookup_order failed: 422" }, { content: "I'll try once more…" }, { model: "gpt-5.4-mini", tin: 1810, tout: 92, problem: "Step limit reached after this call" }],
+    ],
+  };
+  let scen = "good", sel = 0;
+  function renderWF() {
+    const rows = SCEN[scen], total = rows[0][4];
+    const gens = rows.filter((r) => r[1] === "generation");
+    const tin = gens.reduce((s, r) => s + r[7].tin, 0), tout = gens.reduce((s, r) => s + r[7].tout, 0);
+    const errs = rows.filter((r) => r[7].error).length;
+    $("wfStats").innerHTML = [
+      ["Latency", (total / 1000).toFixed(2) + " s"], ["LLM calls", gens.length], ["Tool calls", rows.filter((r) => r[1] === "tool").length],
+      ["Tokens in / out", `${tin.toLocaleString()} / ${tout}`], ["Errors", errs],
+    ].map(([k, v]) => `<div class="metric${k === "Errors" && errs ? " hl" : ""}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+    $("wfRows").innerHTML = rows.map((r, i) => {
+      const left = (r[3] / total) * 100, width = Math.max((r[4] / total) * 100, 0.6);
+      const err = r[7].error && i > 0;
+      const prob = r[7].problem ? ' <span class="err-dot" title="problem">⚠</span>' : "";
+      return `<button class="wf-row${i === sel ? " sel" : ""}" type="button" role="listitem" data-i="${i}" aria-label="${esc(r[0])}, ${r[1]}, ${r[4]} milliseconds">
+        <span class="wf-name" style="padding-left:${r[2] * 16}px"><span class="ty ${r[1]}">${r[1]}</span>${esc(r[0])}${err ? ' <span class="err-dot">✕</span>' : ""}${prob}</span>
+        <span class="wf-track"><span class="wf-bar ${r[1]}${r[7].error ? " err" : ""}" style="left:${left}%;width:${Math.min(width, 100 - left)}%"></span></span></button>`;
+    }).join("");
+    const r = rows[sel], x = r[7];
+    const kv = [["Type", r[1]], ["Start", r[3] + " ms"], ["Duration", r[4] + " ms"]];
+    if (x.model) kv.push(["Model", x.model], ["Tokens in", x.tin], ["Tokens out", x.tout]);
+    if (x.session) kv.push(["Session", x.session], ["User", x.user]);
+    kv.push(["Status", x.error ? "ERROR" : "OK"]);
+    $("wfDetail").innerHTML = `<h4>${esc(r[0])}</h4><div class="kv">${kv.map(([k, v]) => `<div><b>${k}</b>${esc(v)}</div>`).join("")}</div>
+      <div style="margin-top:8px"><b>Input</b><pre>${esc(JSON.stringify(r[5], null, 2))}</pre><b>Output</b><pre>${esc(typeof r[6] === "string" ? r[6] : JSON.stringify(r[6], null, 2))}</pre></div>
+      ${x.note ? `<p style="margin:0;color:var(--muted)">${esc(x.note)}</p>` : ""}
+      ${x.problem ? `<p style="margin:0;color:var(--bad);font-weight:600">⚠ ${esc(x.problem)}</p>` : ""}
+      ${x.error && sel === 0 ? `<p style="margin:0;color:var(--bad);font-weight:600">✕ ${esc(x.error)}</p>` : ""}`;
+  }
+  $("wfRows").addEventListener("click", (e) => { const b = e.target.closest(".wf-row"); if (!b) return; sel = +b.dataset.i; renderWF(); });
+  $("wfScen").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    scen = b.dataset.s; sel = scen === "bad" ? 2 : 0;
+    $("wfScen").querySelectorAll("[data-s]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    renderWF();
+  });
+  renderWF();
+
+  /* ---------- PII masking ---------- */
+  const RULES = [
+    { id: "email", label: "Email", tag: "[EMAIL]", re: /[\w.+-]+@[\w-]+\.[\w.]+/g, on: true },
+    { id: "card", label: "Card number", tag: "[CARD]", re: /\b\d(?:[ -]?\d){12,15}\b/g, on: true },
+    { id: "nhs", label: "NHS number", tag: "[NHS_NO]", re: /\b\d{3}[ -]?\d{3}[ -]?\d{4}\b/g, on: true },
+    { id: "phone", label: "UK phone", tag: "[PHONE]", re: /(?:\+44\s?7\d{3}|\b07\d{3})\s?\d{3}\s?\d{3}\b/g, on: true },
+    { id: "postcode", label: "Postcode", tag: "[POSTCODE]", re: /\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/gi, on: false },
+  ];
+  $("piiRules").innerHTML = RULES.map((r) => `<label><input type="checkbox" data-r="${r.id}"${r.on ? " checked" : ""}> ${r.label}</label>`).join("");
+  function renderPII() {
+    let text = $("piiIn").value, count = 0;
+    const marks = [];
+    RULES.filter((r) => r.on).forEach((r) => {
+      text = text.replace(r.re, () => { count++; const k = `\u0000${marks.length}\u0000`; marks.push(r.tag); return k; });
+    });
+    let html = esc(text).replace(/\u0000(\d+)\u0000/g, (_, i) => `<mark>${marks[+i]}</mark>`);
+    $("piiOut").innerHTML = html || "&nbsp;";
+    const nameLeft = /Priya|Shah/.test(text);
+    $("piiNote").textContent = `${count} value(s) masked.` + (nameLeft ? " The name is still there: regular expressions can't recognise names. Don't put names in traces at all, or use a PII-detection service." : "");
+  }
+  $("piiRules").addEventListener("change", (e) => { const c = e.target.closest("[data-r]"); if (!c) return; RULES.find((r) => r.id === c.dataset.r).on = c.checked; renderPII(); });
+  $("piiIn").addEventListener("input", renderPII);
+  renderPII();
+
+  /* ---------- cost calculator ---------- */
+  const num = (id) => Math.max(0, parseFloat($(id).value) || 0);
+  const money = (v) => v < 1 ? "$" + v.toFixed(4) : "$" + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function renderCost() {
+    const calls = num("cCalls") * num("cTurns");
+    const tin = num("cIn") * calls, tout = num("cOut") * calls;
+    const per = (tin * num("cPin") + tout * num("cPout")) / 1e6;
+    $("cTok").textContent = Math.round(tin + tout).toLocaleString();
+    $("cPer").textContent = money(per);
+    $("cDay").textContent = money(per * num("cConv"));
+    $("cMonth").textContent = money(per * num("cConv") * 30);
+    const share = tin * num("cPin") + tout * num("cPout") > 0 ? (tin * num("cPin")) / (tin * num("cPin") + tout * num("cPout")) : 0;
+    $("cNote").textContent = `${Math.round(calls)} LLM calls per conversation. Input tokens are ${Math.round(share * 100)}% of the cost: trimming the system prompt, tool descriptions or old conversation turns usually saves the most.`;
+  }
+  document.querySelectorAll("#cost-widget input").forEach((i) => i.addEventListener("input", renderCost));
+  renderCost();
+
+  /* ---------- quiz ---------- */
+  const QUIZ = [
+    { q: "What is a trace?", o: ["One log line", "The full record of one request: nested spans from input to final answer", "A chart of daily cost", "A saved prompt"], a: 1, w: "A trace covers one request end to end and is made of nested spans." },
+    { q: "In Langfuse, an LLM call is recorded as which kind of observation?", o: ["tool", "generation", "session", "score"], a: 1, w: "Generations hold model, token usage and cost." },
+    { q: "What links all the traces of one multi-turn conversation?", o: ["The trace id", "The session id", "The model name", "The span name"], a: 1, w: "Each turn is a trace; the session id groups them into a conversation." },
+    { q: "Which of these should you NOT store in a trace?", o: ["Tool arguments", "Token usage", "The Azure OpenAI API key that appeared in an error message", "The prompt version"], a: 2, w: "Secrets must never reach traces or logs; mask or drop them." },
+    { q: "With langfuse 5.x, how do you trace a Python function?", o: ["from langfuse.decorators import langfuse_context", "@observe from `from langfuse import observe`", "langfuse.trace(name=...)", "print() every step"], a: 1, w: "v2's decorators module and langfuse.trace() no longer exist in v3+." },
+    { q: "Your script runs fine but no traces appear in Langfuse. What's the most likely fix?", o: ["Raise the sample rate above 1", "Call langfuse.flush() before the script exits", "Use a bigger model", "Remove @observe"], a: 1, w: "Spans are sent in background batches; short scripts must flush." },
+    { q: "Why return the trace id from your FastAPI /chat endpoint?", o: ["It makes responses faster", "So feedback and bug reports can be linked to the exact run", "FastAPI requires it", "To pick the model"], a: 1, w: "The trace id lets you attach scores and open the run that a user complains about." },
+    { q: "What does an OpenTelemetry exporter do?", o: ["Creates spans", "Sends finished spans to a backend such as the console, Langfuse or X-Ray", "Masks personal data", "Calls the LLM"], a: 1, w: "Exporters ship spans; the tracer creates them." },
+    { q: "Which metric best shows that users are waiting too long, even when the average looks fine?", o: ["Average latency", "p95 latency", "Total tokens", "Number of sessions"], a: 1, w: "p95 shows the slow tail that averages hide." },
+    { q: "In the failed run, the model sent {\"order\": \"A-123\"} to lookup_order. What kind of problem is it?", o: ["Wrong tool", "Bad arguments", "A guardrail block", "A slow database"], a: 1, w: "Right tool, wrong parameter name and value format. Fix with a strict schema and clear errors." },
+    { q: "The same tool call with the same arguments appears three times in a trace. What should you add?", o: ["A larger context window", "Detection of repeated calls and a step limit", "A second LLM", "More logging"], a: 1, w: "Loops waste time and tokens; detect repeats and cap steps." },
+    { q: "Which is an example of online evaluation?", o: ["Running the test set in CI before a release", "An LLM judge scoring a 10% sample of production traces", "Unit testing a tool function", "Pre-commit hooks"], a: 1, w: "Online evaluation scores real traffic; the others happen before release." },
+  ];
+  QUIZ.forEach((it, i) => {
+    const shift = (i * 3 + 1) % it.o.length;
+    const right = it.o[it.a];
+    it.o = it.o.slice(shift).concat(it.o.slice(0, shift));
+    it.a = it.o.indexOf(right);
+  });
+  let answered = 0, correct = 0;
+  function renderQuiz() {
+    answered = 0; correct = 0;
+    $("quizScore").textContent = `0 / ${QUIZ.length} answered`;
+    $("quizBox").innerHTML = QUIZ.map((it, qi) => `<div class="q" data-q="${qi}"><div class="prompt">${qi + 1}. ${esc(it.q)}</div><div class="opts">${it.o.map((o, oi) => `<button class="opt" type="button" data-o="${oi}">${esc(o)}</button>`).join("")}</div><div class="why">${esc(it.w)}</div></div>`).join("");
+  }
+  $("quizBox").addEventListener("click", (e) => {
+    const b = e.target.closest(".opt"); if (!b || b.disabled) return;
+    const qEl = b.closest(".q"), it = QUIZ[+qEl.dataset.q];
+    qEl.querySelectorAll(".opt").forEach((o) => { o.disabled = true; if (+o.dataset.o === it.a) o.classList.add("right"); });
+    if (+b.dataset.o !== it.a) b.classList.add("wrong"); else correct++;
+    qEl.classList.add("answered"); answered++;
+    $("quizScore").textContent = answered === QUIZ.length ? `Score: ${correct} / ${QUIZ.length}` : `${correct} correct · ${answered} / ${QUIZ.length} answered`;
+  });
+  $("quizReset").addEventListener("click", renderQuiz);
+  renderQuiz();
+})();
+</script>
+</body>
+</html>
